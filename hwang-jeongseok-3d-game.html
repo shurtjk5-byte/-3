@@ -1,0 +1,1119 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>황정석 괴롭히기 3D</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    :root {
+      --bg-dark: #0c0e15;
+      --panel-bg: rgba(20, 24, 37, 0.88);
+      --panel-border: #2f3754;
+      --accent-red: #ff4444;
+      --accent-green: #74b816;
+      --accent-gold: #ffd43b;
+      --text-main: #f4f6fb;
+      --text-sub: #a5b1cf;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(circle at top, #1f2538 0%, var(--bg-dark) 78%);
+      color: var(--text-main);
+      font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 12px;
+      overflow-x: hidden;
+    }
+
+    .game-container {
+      width: 100%;
+      max-width: 520px;
+      background: var(--panel-bg);
+      border: 2px solid var(--panel-border);
+      border-radius: 22px;
+      overflow: hidden;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.75);
+      backdrop-filter: blur(10px);
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 16px;
+      background: rgba(14, 17, 27, 0.92);
+      border-bottom: 1px solid var(--panel-border);
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .header-title {
+      font-weight: 900;
+      font-size: 1.08rem;
+      letter-spacing: -0.4px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .badge-3d {
+      background: linear-gradient(135deg, #ff595e, #c92a2a);
+      color: #fff;
+      font-size: 0.7rem;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-weight: 800;
+    }
+
+    .header-actions {
+      display: flex;
+      gap: 6px;
+    }
+
+    button {
+      border: none;
+      border-radius: 10px;
+      font-family: inherit;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.08s ease, filter 0.15s ease, opacity 0.2s ease;
+    }
+
+    button:active:not(:disabled) {
+      transform: scale(0.95);
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-mini {
+      background: #283049;
+      color: #fff;
+      padding: 6px 10px;
+      font-size: 0.78rem;
+      border: 1px solid #3c476b;
+    }
+
+    .btn-mini:hover:not(:disabled) {
+      background: #333e5e;
+    }
+
+    .viewport-wrap {
+      position: relative;
+      width: 100%;
+      height: 380px;
+      background: #10131d;
+      overflow: hidden;
+    }
+
+    #canvas3d {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: crosshair;
+    }
+
+    .flash-overlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0;
+      background: #ffffff;
+      mix-blend-mode: difference;
+      z-index: 6;
+      transition: opacity 0.06s ease-out;
+    }
+
+    .flash-overlay.active {
+      opacity: 0.9;
+    }
+
+    .speech-bubble {
+      position: absolute;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 88%;
+      max-width: 420px;
+      background: #ffffff;
+      color: #11131a;
+      border: 3px solid #11131a;
+      border-radius: 16px;
+      padding: 9px 14px;
+      font-weight: 900;
+      font-size: 1rem;
+      text-align: center;
+      box-shadow: 0 5px 0 #11131a;
+      z-index: 8;
+      pointer-events: none;
+    }
+
+    .speech-bubble::after {
+      content: "";
+      position: absolute;
+      bottom: -12px;
+      left: 50%;
+      transform: translateX(-50%);
+      border-width: 12px 10px 0;
+      border-style: solid;
+      border-color: #11131a transparent transparent;
+    }
+
+    .camera-presets {
+      position: absolute;
+      left: 10px;
+      bottom: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      z-index: 8;
+    }
+
+    .cam-btn {
+      background: rgba(16, 20, 32, 0.82);
+      color: #e9eefc;
+      border: 1px solid rgba(130, 148, 196, 0.35);
+      padding: 5px 9px;
+      font-size: 0.72rem;
+      border-radius: 8px;
+      backdrop-filter: blur(4px);
+    }
+
+    .cam-hint {
+      position: absolute;
+      right: 10px;
+      bottom: 10px;
+      background: rgba(16, 20, 32, 0.72);
+      color: var(--text-sub);
+      font-size: 0.68rem;
+      padding: 4px 8px;
+      border-radius: 7px;
+      pointer-events: none;
+      z-index: 7;
+    }
+
+    .pop-callout {
+      position: absolute;
+      font-weight: 900;
+      font-size: 1.45rem;
+      color: var(--accent-gold);
+      text-shadow: 2px 2px 0 #0b0c10, -1px -1px 0 #0b0c10;
+      pointer-events: none;
+      animation: floatUp 0.7s ease-out forwards;
+      z-index: 9;
+      white-space: nowrap;
+    }
+
+    @keyframes floatUp {
+      0% {
+        opacity: 1;
+        transform: translate(-50%, 0) scale(0.8);
+      }
+      100% {
+        opacity: 0;
+        transform: translate(-50%, -58px) scale(1.22);
+      }
+    }
+
+    .status-panel {
+      padding: 12px 16px;
+      background: rgba(17, 21, 33, 0.95);
+      border-top: 1px solid var(--panel-border);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .stats-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .stat-card {
+      background: #101420;
+      border: 1px solid #28304a;
+      border-radius: 12px;
+      padding: 8px 12px;
+      font-size: 0.9rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .stat-card strong {
+      font-size: 1.02rem;
+      color: var(--accent-gold);
+    }
+
+    .rage-wrap {
+      background: #101420;
+      border: 1px solid #28304a;
+      border-radius: 12px;
+      padding: 8px 12px;
+    }
+
+    .rage-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.8rem;
+      color: var(--text-sub);
+      margin-bottom: 6px;
+      font-weight: 700;
+    }
+
+    .rage-bar-bg {
+      width: 100%;
+      height: 10px;
+      background: #1d2336;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .rage-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #ff922b, #ff3b30);
+      transition: width 0.2s ease;
+      border-radius: 999px;
+    }
+
+    .controls-panel {
+      padding: 14px 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .main-btns {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .btn-punch {
+      background: linear-gradient(135deg, #ff5252, #c92a2a);
+      color: #fff;
+      padding: 13px;
+      font-size: 0.98rem;
+      box-shadow: 0 4px 0 #7f1717;
+    }
+
+    .btn-trash {
+      background: linear-gradient(135deg, #82c91e, #5c940d);
+      color: #fff;
+      padding: 13px;
+      font-size: 0.98rem;
+      box-shadow: 0 4px 0 #3b6107;
+    }
+
+    .btn-special {
+      width: 100%;
+      background: linear-gradient(135deg, #ffd43b, #f08c00);
+      color: #161822;
+      padding: 12px;
+      font-size: 0.96rem;
+      font-weight: 900;
+      box-shadow: 0 4px 0 #9c5b00;
+    }
+
+    .section-label {
+      font-size: 0.8rem;
+      color: var(--text-sub);
+      font-weight: 700;
+      margin-top: 2px;
+    }
+
+    .voice-list {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .btn-voice {
+      background: #22293f;
+      color: #f8f9fa;
+      border: 1px solid #374263;
+      padding: 10px 13px;
+      font-size: 0.9rem;
+      text-align: left;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .btn-voice:hover:not(:disabled) {
+      background: #2c3654;
+      border-color: #546596;
+    }
+
+    .voice-tag {
+      font-size: 0.72rem;
+      color: var(--accent-gold);
+      font-weight: 800;
+    }
+
+    .audio-note {
+      font-size: 0.72rem;
+      color: var(--text-sub);
+      line-height: 1.4;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="game-container">
+    <div class="header">
+      <div class="header-title">
+        <span>황정석 괴롭히기</span>
+        <span class="badge-3d">3D</span>
+      </div>
+      <div class="header-actions">
+        <button class="btn-mini" id="voiceTestBtn">🎙️ 대사 테스트</button>
+        <button class="btn-mini" id="soundToggleBtn">🔊 소리 ON</button>
+        <button class="btn-mini" id="resetBtn">초기화</button>
+      </div>
+    </div>
+
+    <div class="viewport-wrap" id="viewportWrap">
+      <div class="speech-bubble" id="speechBubble">오늘 증식이 생일이가</div>
+      <div class="flash-overlay" id="flashOverlay"></div>
+      <canvas id="canvas3d"></canvas>
+
+      <div class="camera-presets">
+        <button class="cam-btn" data-cam="front">정면</button>
+        <button class="cam-btn" data-cam="face">얼굴 줌</button>
+        <button class="cam-btn" data-cam="full">전신</button>
+      </div>
+      <div class="cam-hint">드래그: 시점 회전 · 휠: 줌 · 클릭: 타격</div>
+    </div>
+
+    <div class="status-panel">
+      <div class="stats-row">
+        <div class="stat-card">
+          <span>👊 타격 횟수</span>
+          <strong id="hitStat">0회</strong>
+        </div>
+        <div class="stat-card">
+          <span>🗑️ 먹인 음쓰</span>
+          <strong id="foodStat">0그릇</strong>
+        </div>
+      </div>
+
+      <div class="rage-wrap">
+        <div class="rage-header">
+          <span>🔥 분노 각성 게이지</span>
+          <span id="rageText">0%</span>
+        </div>
+        <div class="rage-bar-bg">
+          <div class="rage-bar-fill" id="rageFill"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="controls-panel">
+      <div class="main-btns">
+        <button class="btn-punch" id="punchBtn">👊 증식이 때리기</button>
+        <button class="btn-trash" id="trashBtn">🗑️ 음쓰 강제 먹이기</button>
+      </div>
+
+      <button class="btn-special" id="specialBtn" disabled>
+        ⚡ 생일빵 필살기 (분노 100% 필요)
+      </button>
+
+      <div class="section-label">대사 소리 재생 (한국어 음성 출력 + 3D 연출)</div>
+      <div class="voice-list">
+        <button class="btn-voice" data-line="오늘 증식이 생일이가">
+          <span>🗣️ "오늘 증식이 생일이가"</span>
+          <span class="voice-tag">대사 1</span>
+        </button>
+        <button class="btn-voice" data-line="증식이 니는 극경 좀 맞제이">
+          <span>🗣️ "증식이 니는 극경 좀 맞제이"</span>
+          <span class="voice-tag">대사 2</span>
+        </button>
+        <button class="btn-voice" data-line="오늘 음쓰 다 먹으래이">
+          <span>🗣️ "오늘 음쓰 다 먹으래이"</span>
+          <span class="voice-tag">대사 3</span>
+        </button>
+      </div>
+
+      <div class="audio-note">
+        ※ 브라우저 또는 기기의 한국어 음성 엔진을 사용해 대사를 읽어줍니다. 소리가 들리지 않으면 기기 볼륨과 브라우저 음성 설정을 확인해 주세요.
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
+
+    const canvas = document.getElementById("canvas3d");
+    const viewportWrap = document.getElementById("viewportWrap");
+    const speechBubble = document.getElementById("speechBubble");
+    const flashOverlay = document.getElementById("flashOverlay");
+    const hitStat = document.getElementById("hitStat");
+    const foodStat = document.getElementById("foodStat");
+    const rageText = document.getElementById("rageText");
+    const rageFill = document.getElementById("rageFill");
+    const punchBtn = document.getElementById("punchBtn");
+    const trashBtn = document.getElementById("trashBtn");
+    const specialBtn = document.getElementById("specialBtn");
+    const voiceTestBtn = document.getElementById("voiceTestBtn");
+    const soundToggleBtn = document.getElementById("soundToggleBtn");
+    const resetBtn = document.getElementById("resetBtn");
+
+    let hitCount = 0;
+    let foodCount = 0;
+    let rage = 0;
+    let isMuted = false;
+
+    // --- Three.js Scene Setup ---
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x111522);
+    scene.fog = new THREE.FogExp2(0x111522, 0.045);
+
+    const camera = new THREE.PerspectiveCamera(
+      42,
+      viewportWrap.clientWidth / viewportWrap.clientHeight,
+      0.1,
+      100
+    );
+
+    const renderer = new THREE.WebGLRenderer({
+      canvas,
+      antialias: true,
+      powerPreference: "high-performance"
+    });
+    renderer.setSize(viewportWrap.clientWidth, viewportWrap.clientHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+    // Lights
+    const ambientLight = new THREE.AmbientLight(0xdbe4ff, 0.85);
+    scene.add(ambientLight);
+
+    const keyLight = new THREE.DirectionalLight(0xfff4e6, 1.5);
+    keyLight.position.set(3.2, 5.5, 4.5);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.width = 1024;
+    keyLight.shadow.mapSize.height = 1024;
+    scene.add(keyLight);
+
+    const rimLight = new THREE.DirectionalLight(0x6b8cff, 0.9);
+    rimLight.position.set(-4, 3, -3.5);
+    scene.add(rimLight);
+
+    const auraLight = new THREE.PointLight(0xff2a2a, 0, 6);
+    auraLight.position.set(0, 1.8, 0.8);
+    scene.add(auraLight);
+
+    // Floor & Backdrop Ring
+    const floorGeo = new THREE.CircleGeometry(8, 48);
+    const floorMat = new THREE.MeshStandardMaterial({
+      color: 0x181d2e,
+      roughness: 0.75,
+      metalness: 0.15
+    });
+    const floor = new THREE.Mesh(floorGeo, floorMat);
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.y = -1.65;
+    floor.receiveShadow = true;
+    scene.add(floor);
+
+    const ringGeo = new THREE.RingGeometry(1.45, 1.62, 48);
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: 0x3b4973,
+      side: THREE.DoubleSide
+    });
+    const baseRing = new THREE.Mesh(ringGeo, ringMat);
+    baseRing.rotation.x = -Math.PI / 2;
+    baseRing.position.y = -1.63;
+    scene.add(baseRing);
+
+    // --- Character Materials ---
+    const baseSkinColor = new THREE.Color(0xe3ae8d);
+    const sickSkinColor = new THREE.Color(0x88b86d);
+    const rageSkinColor = new THREE.Color(0xe06d53);
+
+    const skinMat = new THREE.MeshStandardMaterial({
+      color: baseSkinColor.clone(),
+      roughness: 0.55,
+      metalness: 0.05
+    });
+
+    const hairMat = new THREE.MeshStandardMaterial({
+      color: 0x15171e,
+      roughness: 0.7
+    });
+
+    const suitMat = new THREE.MeshStandardMaterial({
+      color: 0x1a2134,
+      roughness: 0.65,
+      metalness: 0.1
+    });
+
+    const shirtMat = new THREE.MeshStandardMaterial({
+      color: 0xe6b5b5,
+      roughness: 0.6
+    });
+
+    const tieMat = new THREE.MeshStandardMaterial({
+      color: 0xc94a4a,
+      roughness: 0.5
+    });
+
+    const scarMat = new THREE.MeshStandardMaterial({
+      color: 0xa85842,
+      roughness: 0.6
+    });
+
+    const eyeGlowMat = new THREE.MeshBasicMaterial({
+      color: 0xff2b2b
+    });
+
+    // --- Build Character Hierarchy ---
+    const rootGroup = new THREE.Group();
+    scene.add(rootGroup);
+
+    const torsoGroup = new THREE.Group();
+    torsoGroup.position.set(0, -0.35, 0);
+    rootGroup.add(torsoGroup);
+
+    // Muscular suit torso
+    const chestGeo = new THREE.CylinderGeometry(0.72, 0.46, 1.25, 24);
+    chestGeo.scale(1.18, 1, 0.72);
+    const chestMesh = new THREE.Mesh(chestGeo, suitMat);
+    chestMesh.castShadow = true;
+    chestMesh.receiveShadow = true;
+    chestMesh.userData.hitPart = "가슴";
+    torsoGroup.add(chestMesh);
+
+    // Shirt V-front & Tie
+    const shirtGeo = new THREE.ConeGeometry(0.28, 0.72, 4);
+    shirtGeo.rotateX(Math.PI);
+    shirtGeo.scale(1.1, 1, 0.25);
+    const shirtMesh = new THREE.Mesh(shirtGeo, shirtMat);
+    shirtMesh.position.set(0, 0.28, 0.43);
+    torsoGroup.add(shirtMesh);
+
+    const tieGeo = new THREE.BoxGeometry(0.11, 0.65, 0.05);
+    const tieMesh = new THREE.Mesh(tieGeo, tieMat);
+    tieMesh.position.set(0, 0.26, 0.46);
+    torsoGroup.add(tieMesh);
+
+    // Legs in dark suit
+    const legGeo = new THREE.CylinderGeometry(0.22, 0.18, 0.85, 16);
+    const leftLeg = new THREE.Mesh(legGeo, suitMat);
+    leftLeg.position.set(-0.27, -1.02, 0);
+    leftLeg.castShadow = true;
+    rootGroup.add(leftLeg);
+
+    const rightLeg = new THREE.Mesh(legGeo, suitMat);
+    rightLeg.position.set(0.27, -1.02, 0);
+    rightLeg.castShadow = true;
+    rootGroup.add(rightLeg);
+
+    // Arms & Large Clenched Fists
+    function createArm(side) {
+      const armGroup = new THREE.Group();
+      armGroup.position.set(side * 0.88, 0.36, 0);
+
+      const upperGeo = new THREE.CylinderGeometry(0.2, 0.18, 0.62, 16);
+      const upperMesh = new THREE.Mesh(upperGeo, suitMat);
+      upperMesh.position.set(side * 0.08, -0.25, 0.06);
+      upperMesh.rotation.z = side * -0.18;
+      upperMesh.rotation.x = 0.22;
+      upperMesh.castShadow = true;
+      armGroup.add(upperMesh);
+
+      const fistGroup = new THREE.Group();
+      fistGroup.position.set(side * 0.14, -0.62, 0.28);
+
+      const fistGeo = new THREE.BoxGeometry(0.32, 0.3, 0.34);
+      const fistMesh = new THREE.Mesh(fistGeo, skinMat);
+      fistMesh.castShadow = true;
+      fistMesh.userData.hitPart = "주먹";
+      fistGroup.add(fistMesh);
+
+      armGroup.add(fistGroup);
+      return { armGroup, fistGroup };
+    }
+
+    const leftArm = createArm(-1);
+    const rightArm = createArm(1);
+    torsoGroup.add(leftArm.armGroup);
+    torsoGroup.add(rightArm.armGroup);
+
+    // Head Group
+    const headGroup = new THREE.Group();
+    headGroup.position.set(0, 0.56, 0.04);
+    torsoGroup.add(headGroup);
+
+    const neckGeo = new THREE.CylinderGeometry(0.2, 0.24, 0.24, 16);
+    const neckMesh = new THREE.Mesh(neckGeo, skinMat);
+    neckMesh.position.set(0, -0.52, 0);
+    headGroup.add(neckMesh);
+
+    const craniumGeo = new THREE.SphereGeometry(0.46, 28, 28);
+    craniumGeo.scale(0.95, 1.08, 0.98);
+    const craniumMesh = new THREE.Mesh(craniumGeo, skinMat);
+    craniumMesh.castShadow = true;
+    craniumMesh.userData.hitPart = "머리";
+    headGroup.add(craniumMesh);
+
+    // Short dark hair cap
+    const hairCapGeo = new THREE.SphereGeometry(0.48, 28, 20, 0, Math.PI * 2, 0, Math.PI * 0.52);
+    hairCapGeo.scale(0.96, 1.06, 1.0);
+    const hairCap = new THREE.Mesh(hairCapGeo, hairMat);
+    hairCap.position.set(0, 0.03, -0.01);
+    headGroup.add(hairCap);
+
+    // Eyebrows & Eyes
+    const browGeo = new THREE.BoxGeometry(0.18, 0.045, 0.06);
+    const leftBrow = new THREE.Mesh(browGeo, hairMat);
+    leftBrow.position.set(-0.16, 0.11, 0.41);
+    leftBrow.rotation.z = -0.24;
+    headGroup.add(leftBrow);
+
+    const rightBrow = new THREE.Mesh(browGeo, hairMat);
+    rightBrow.position.set(0.16, 0.11, 0.41);
+    rightBrow.rotation.z = 0.24;
+    headGroup.add(rightBrow);
+
+    const eyeGeo = new THREE.SphereGeometry(0.055, 12, 12);
+    eyeGeo.scale(1.2, 0.75, 0.6);
+    const leftEye = new THREE.Mesh(eyeGeo, eyeGlowMat);
+    leftEye.position.set(-0.15, 0.03, 0.42);
+    headGroup.add(leftEye);
+
+    const rightEye = new THREE.Mesh(eyeGeo, eyeGlowMat);
+    rightEye.position.set(0.15, 0.03, 0.42);
+    headGroup.add(rightEye);
+
+    // Bridge scar
+    const scarGeo = new THREE.BoxGeometry(0.14, 0.025, 0.04);
+    const scarMesh = new THREE.Mesh(scarGeo, scarMat);
+    scarMesh.position.set(0.02, 0.02, 0.455);
+    scarMesh.rotation.z = -0.18;
+    headGroup.add(scarMesh);
+
+    // Mouth (opens when feeding food)
+    const mouthGeo = new THREE.BoxGeometry(0.24, 0.06, 0.06);
+    const mouthMat = new THREE.MeshBasicMaterial({ color: 0x1c0d10 });
+    const mouthMesh = new THREE.Mesh(mouthGeo, mouthMat);
+    mouthMesh.position.set(0, -0.21, 0.42);
+    headGroup.add(mouthMesh);
+
+    // Hit Glove & Shockwave Ring
+    const gloveGeo = new THREE.SphereGeometry(0.36, 20, 20);
+    gloveGeo.scale(1.1, 0.95, 1.25);
+    const gloveMat = new THREE.MeshStandardMaterial({
+      color: 0xff3b30,
+      roughness: 0.4,
+      metalness: 0.15
+    });
+    const punchGlove = new THREE.Mesh(gloveGeo, gloveMat);
+    punchGlove.visible = false;
+    scene.add(punchGlove);
+
+    const shockGeo = new THREE.RingGeometry(0.15, 0.34, 28);
+    const shockMat = new THREE.MeshBasicMaterial({
+      color: 0xffd43b,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0
+    });
+    const shockRing = new THREE.Mesh(shockGeo, shockMat);
+    scene.add(shockRing);
+
+    // --- Camera Controls (Orbit + Zoom + Presets) ---
+    let yaw = 0;
+    let pitch = 0.08;
+    let distance = 4.35;
+    let targetLookY = 0.15;
+    let isDragging = false;
+    let prevPointer = { x: 0, y: 0 };
+    let pointerDownPos = { x: 0, y: 0 };
+
+    const camPresets = {
+      front: { yaw: 0, pitch: 0.08, dist: 4.35, lookY: 0.15 },
+      face: { yaw: 0.08, pitch: 0.14, dist: 2.25, lookY: 0.48 },
+      full: { yaw: 0.25, pitch: 0.12, dist: 5.85, lookY: -0.25 }
+    };
+
+    function updateCameraTransform() {
+      const clampedPitch = Math.max(-0.45, Math.min(0.85, pitch));
+      const x = distance * Math.sin(yaw) * Math.cos(clampedPitch);
+      const y = targetLookY + distance * Math.sin(clampedPitch);
+      const z = distance * Math.cos(yaw) * Math.cos(clampedPitch);
+      camera.position.set(x, y, z);
+      camera.lookAt(0, targetLookY, 0);
+    }
+
+    updateCameraTransform();
+
+    document.querySelectorAll(".cam-btn").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const preset = camPresets[btn.dataset.cam];
+        if (!preset) return;
+        yaw = preset.yaw;
+        pitch = preset.pitch;
+        distance = preset.dist;
+        targetLookY = preset.lookY;
+        updateCameraTransform();
+      });
+    });
+
+    // --- Dynamic Effects State ---
+    const projectiles = [];
+    const particles = [];
+    let punchAnimTime = 0;
+    let punchTargetPos = new THREE.Vector3(0, 0.3, 0.45);
+    let shakeIntensity = 0;
+    let sickTimer = 0;
+
+    const raycaster = new THREE.Raycaster();
+    const pointerNDC = new THREE.Vector2();
+
+    function spawnParticles(origin, colorHex, count = 14) {
+      const geo = new THREE.BoxGeometry(0.09, 0.09, 0.09);
+      for (let i = 0; i < count; i++) {
+        const mat = new THREE.MeshBasicMaterial({ color: colorHex });
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.position.copy(origin);
+        const vel = new THREE.Vector3(
+          (Math.random() - 0.5) * 6.5,
+          Math.random() * 5.2 + 1.2,
+          (Math.random() - 0.5) * 6.5
+        );
+        scene.add(mesh);
+        particles.push({ mesh, vel, life: 0.65 + Math.random() * 0.25 });
+      }
+    }
+
+    function spawnCallout(text, screenX, screenY) {
+      const el = document.createElement("div");
+      el.className = "pop-callout";
+      el.textContent = text;
+      el.style.left = `${screenX}px`;
+      el.style.top = `${screenY}px`;
+      viewportWrap.appendChild(el);
+      setTimeout(() => el.remove(), 700);
+    }
+
+    function triggerFlash() {
+      flashOverlay.classList.add("active");
+      setTimeout(() => flashOverlay.classList.remove("active"), 75);
+    }
+
+    function updateRage(deltaRage) {
+      rage = Math.max(0, Math.min(100, rage + deltaRage));
+      rageFill.style.width = `${rage}%`;
+      rageText.textContent = `${Math.round(rage)}%`;
+      specialBtn.disabled = rage < 100;
+      auraLight.intensity = rage >= 100 ? 3.2 : (rage / 100) * 1.1;
+      baseRing.material.color.setHex(rage >= 100 ? 0xff3b30 : 0x3b4973);
+    }
+
+    function speakKorean(lineText) {
+      speechBubble.textContent = lineText;
+      if (isMuted || !("speechSynthesis" in window)) return;
+      try {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(lineText);
+        utter.lang = "ko-KR";
+        utter.rate = 0.98;
+        utter.pitch = 0.78;
+        const voices = window.speechSynthesis.getVoices();
+        const koVoice = voices.find((v) => v.lang && v.lang.toLowerCase().startsWith("ko"));
+        if (koVoice) utter.voice = koVoice;
+        window.speechSynthesis.speak(utter);
+      } catch (_) {
+        // Ignore speech synthesis errors in restricted contexts
+      }
+    }
+
+    function performPunch(hitPointWorld = new THREE.Vector3(0, 0.35, 0.45), isSpecial = false) {
+      hitCount += isSpecial ? 5 : 1;
+      hitStat.textContent = `${hitCount}회`;
+
+      punchTargetPos.copy(hitPointWorld);
+      punchGlove.position.copy(hitPointWorld).add(new THREE.Vector3(0, 0, 0.85));
+      punchGlove.lookAt(hitPointWorld);
+      punchGlove.visible = true;
+      punchAnimTime = 0.24;
+
+      shockRing.position.copy(hitPointWorld).add(new THREE.Vector3(0, 0, 0.12));
+      shockRing.lookAt(camera.position);
+      shockRing.scale.set(0.4, 0.4, 0.4);
+      shockRing.material.opacity = 0.95;
+
+      shakeIntensity = isSpecial ? 0.24 : 0.11;
+      triggerFlash();
+
+      headGroup.rotation.x = isSpecial ? -0.45 : -0.22;
+      headGroup.rotation.y = (Math.random() - 0.5) * (isSpecial ? 0.9 : 0.5);
+      torsoGroup.rotation.x = isSpecial ? -0.26 : -0.1;
+
+      spawnParticles(hitPointWorld, isSpecial ? 0xffd43b : 0xff5252, isSpecial ? 28 : 14);
+
+      const proj = hitPointWorld.clone().project(camera);
+      const sx = (proj.x * 0.5 + 0.5) * viewportWrap.clientWidth;
+      const sy = (-proj.y * 0.5 + 0.5) * viewportWrap.clientHeight;
+      spawnCallout(isSpecial ? "생일빵 극경 작렬!!" : "퍽!", sx, sy - 16);
+
+      updateRage(isSpecial ? -100 : 18);
+
+      if (isSpecial) {
+        speakKorean("증식이 니는 극경 좀 맞제이");
+      } else if (hitCount % 5 === 0) {
+        speakKorean("증식이 니는 극경 좀 맞제이");
+      }
+    }
+
+    const trashMenus = [
+      { name: "쉰 김치찌개", color: 0xd9480f },
+      { name: "3일 묵은 짬밥", color: 0x82c91e },
+      { name: "생선 대가리", color: 0x74c0fc },
+      { name: "음쓰 봉투", color: 0x5c940d }
+    ];
+
+    function performFeedTrash() {
+      foodCount += 1;
+      foodStat.textContent = `${foodCount}그릇`;
+      sickTimer = 2.2;
+
+      const menu = trashMenus[(foodCount - 1) % trashMenus.length];
+      const itemGeo = new THREE.DodecahedronGeometry(0.22, 0);
+      const itemMat = new THREE.MeshStandardMaterial({ color: menu.color, roughness: 0.6 });
+      const itemMesh = new THREE.Mesh(itemGeo, itemMat);
+
+      const startPos = new THREE.Vector3((Math.random() - 0.5) * 1.4, 0.65, 2.4);
+      const endPos = new THREE.Vector3(0, 0.35, 0.45);
+      itemMesh.position.copy(startPos);
+      scene.add(itemMesh);
+
+      projectiles.push({
+        mesh: itemMesh,
+        start: startPos,
+        end: endPos,
+        elapsed: 0,
+        duration: 0.42,
+        label: `${menu.name} 꿀꺽!`
+      });
+
+      updateRage(12);
+      speakKorean("오늘 음쓰 다 먹으래이");
+    }
+
+    // Pointer drag & click-to-punch
+    canvas.addEventListener("pointerdown", (e) => {
+      isDragging = true;
+      prevPointer = { x: e.clientX, y: e.clientY };
+      pointerDownPos = { x: e.clientX, y: e.clientY };
+    });
+
+    window.addEventListener("pointermove", (e) => {
+      if (!isDragging) return;
+      const dx = e.clientX - prevPointer.x;
+      const dy = e.clientY - prevPointer.y;
+      prevPointer = { x: e.clientX, y: e.clientY };
+      yaw -= dx * 0.008;
+      pitch += dy * 0.006;
+      updateCameraTransform();
+    });
+
+    window.addEventListener("pointerup", (e) => {
+      if (!isDragging) return;
+      isDragging = false;
+      const movedDist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+      if (movedDist < 7) {
+        const rect = canvas.getBoundingClientRect();
+        pointerNDC.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        pointerNDC.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(pointerNDC, camera);
+        const hits = raycaster.intersectObjects(rootGroup.children, true);
+        if (hits.length > 0) {
+          performPunch(hits[0].point, false);
+        } else {
+          performPunch(new THREE.Vector3(0, 0.35, 0.45), false);
+        }
+      }
+    });
+
+    canvas.addEventListener(
+      "wheel",
+      (e) => {
+        e.preventDefault();
+        distance = Math.max(1.85, Math.min(7.5, distance + e.deltaY * 0.003));
+        updateCameraTransform();
+      },
+      { passive: false }
+    );
+
+    // UI Button Bindings
+    punchBtn.addEventListener("click", () => {
+      performPunch(new THREE.Vector3(0, 0.38, 0.46), false);
+    });
+
+    trashBtn.addEventListener("click", () => {
+      performFeedTrash();
+    });
+
+    specialBtn.addEventListener("click", () => {
+      if (rage < 100) return;
+      performPunch(new THREE.Vector3(0, 0.42, 0.48), true);
+    });
+
+    document.querySelectorAll(".btn-voice").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        speakKorean(btn.dataset.line);
+      });
+    });
+
+    voiceTestBtn.addEventListener("click", () => {
+      const lines = [
+        "오늘 증식이 생일이가",
+        "증식이 니는 극경 좀 맞제이",
+        "오늘 음쓰 다 먹으래이"
+      ];
+      lines.forEach((txt, idx) => {
+        setTimeout(() => speakKorean(txt), idx * 1700);
+      });
+    });
+
+    soundToggleBtn.addEventListener("click", () => {
+      isMuted = !isMuted;
+      soundToggleBtn.textContent = isMuted ? "🔇 소리 OFF" : "🔊 소리 ON";
+      if (isMuted && "speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+      }
+    });
+
+    resetBtn.addEventListener("click", () => {
+      hitCount = 0;
+      foodCount = 0;
+      rage = 0;
+      sickTimer = 0;
+      hitStat.textContent = "0회";
+      foodStat.textContent = "0그릇";
+      updateRage(0);
+      speechBubble.textContent = "오늘 증식이 생일이가";
+    });
+
+    window.addEventListener("resize", () => {
+      const w = viewportWrap.clientWidth;
+      const h = viewportWrap.clientHeight;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    });
+
+    if ("speechSynthesis" in window) {
+      window.speechSynthesis.getVoices();
+    }
+
+    // --- Animation Loop ---
+    const clock = new THREE.Clock();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const elapsed = clock.getElapsedTime();
+
+      // Idle breathing
+      torsoGroup.position.y = -0.35 + Math.sin(elapsed * 2.4) * 0.025;
+
+      // Spring-back head & torso after impact
+      headGroup.rotation.x *= Math.pow(0.04, dt);
+      headGroup.rotation.y *= Math.pow(0.04, dt);
+      torsoGroup.rotation.x *= Math.pow(0.05, dt);
+
+      // Mouth & skin color state
+      mouthMesh.scale.y = sickTimer > 0 ? 2.6 : 1.0;
+      if (sickTimer > 0) {
+        sickTimer = Math.max(0, sickTimer - dt);
+        skinMat.color.lerp(sickSkinColor, Math.min(1, dt * 8));
+      } else if (rage >= 100) {
+        skinMat.color.lerp(rageSkinColor, Math.min(1, dt * 6));
+      } else {
+        skinMat.color.lerp(baseSkinColor, Math.min(1, dt * 6));
+      }
+
+      // Punch glove animation
+      if (punchAnimTime > 0) {
+        punchAnimTime = Math.max(0, punchAnimTime - dt);
+        const t = 1 - punchAnimTime / 0.24;
+        const zOffset = t < 0.5 ? (1 - t * 2) * 0.85 : ((t - 0.5) * 2) * 0.85;
+        punchGlove.position.copy(punchTargetPos).add(new THREE.Vector3(0, 0, zOffset));
+        if (punchAnimTime === 0) punchGlove.visible = false;
+      }
+
+      // Shockwave expansion
+      if (shockRing.material.opacity > 0.01) {
+        shockRing.scale.addScalar(dt * 8.5);
+        shockRing.material.opacity = Math.max(0, shockRing.material.opacity - dt * 3.4);
+      }
+
+      // Camera shake
+      if (shakeIntensity > 0.002) {
+        camera.position.x += (Math.random() - 0.5) * shakeIntensity;
+        camera.position.y += (Math.random() - 0.5) * shakeIntensity;
+        shakeIntensity *= Math.pow(0.008, dt);
+      }
+
+      // Food projectiles
+      for (let i = projectiles.length - 1; i >= 0; i--) {
+        const p = projectiles[i];
+        p.elapsed += dt;
+        const u = Math.min(1, p.elapsed / p.duration);
+        p.mesh.position.lerpVectors(p.start, p.end, u);
+        p.mesh.position.y += Math.sin(u * Math.PI) * 0.85;
+        p.mesh.rotation.x += dt * 12;
+        p.mesh.rotation.y += dt * 10;
+
+        if (u >= 1) {
+          const proj = p.end.clone().project(camera);
+          const sx = (proj.x * 0.5 + 0.5) * viewportWrap.clientWidth;
+          const sy = (-proj.y * 0.5 + 0.5) * viewportWrap.clientHeight;
+          spawnCallout(p.label, sx, sy - 20);
+          spawnParticles(p.end, 0x82c91e, 12);
+          scene.remove(p.mesh);
+          projectiles.splice(i, 1);
+        }
+      }
+
+      // Impact particles
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i];
+        pt.life -= dt;
+        pt.vel.y -= 14 * dt;
+        pt.mesh.position.addScaledVector(pt.vel, dt);
+        pt.mesh.rotation.x += dt * 9;
+        pt.mesh.rotation.y += dt * 9;
+        if (pt.life <= 0) {
+          scene.remove(pt.mesh);
+          particles.splice(i, 1);
+        }
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    animate();
+  </script>
+</body>
+</html>
